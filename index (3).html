@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agadir Growth OS - Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: auto;
+            height: 300px;
+        }
+        .day-card.completed {
+            border-color: #10b981;
+            background-color: #f0fdf4;
+        }
+        .progress-ring {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Application Structure Plan: Dashboard interactif avec système de gestion d'état local (LocalStorage). 
+         L'utilisateur peut cocher ses tâches quotidiennes. Le système calcule un score de progression global. 
+         Visualisation des KPIs via Chart.js pour simuler la croissance. 
+         Structure : Header Statistique -> Sélecteur de Jour -> Checklist Interactive -> Graphiques de Performance. -->
+
+    <div class="max-w-6xl mx-auto px-4 py-6">
+        
+        <!-- HEADER STATISTIQUE -->
+        <header class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Score de Domination</p>
+                    <h2 id="overall-progress" class="text-3xl font-bold text-orange-600">0%</h2>
+                </div>
+                <div class="h-12 w-12 bg-orange-100 rounded-full flex items-center justify-center text-orange-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                    </svg>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Jours Complétés</p>
+                    <h2 id="days-count" class="text-3xl font-bold text-slate-800">0 / 15</h2>
+                </div>
+                <div class="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+            </div>
+            <div class="bg-orange-600 p-6 rounded-2xl shadow-lg text-white flex items-center justify-between">
+                <div>
+                    <p class="text-sm opacity-80 font-medium">Statut Actuel</p>
+                    <h2 id="status-text" class="text-xl font-bold italic">En attente...</h2>
+                </div>
+                <button onclick="resetProgress()" class="text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded">Reset</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- COLONNE GAUCHE : NAVIGATION JOURS -->
+            <div class="lg:col-span-1 space-y-3 max-h-[80vh] overflow-y-auto pr-2" id="day-selector">
+                <!-- Généré par JS -->
+            </div>
+
+            <!-- COLONNE DROITE : DETAILS & STATS -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- ZONE DE TRAVAIL DU JOUR -->
+                <div id="active-day-content" class="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                    <!-- Généré par JS -->
+                </div>
+
+                <!-- GRAPHIQUE DE CROISSANCE -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                        <span>📊 Analyse de Performance</span>
+                    </h3>
+                    <div class="chart-container">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // DONNÉES DU PLAN (Simplifiées pour l'interactivité)
+        const days = [
+            { id: 1, title: "Le Choc Initial", tasks: ["Publier Reel Viral (Hook: Simple raison)", "Publier Audit Restaurant", "Boost Ads 80 DH", "1 Commentaire Stratégique"] },
+            { id: 2, title: "Démystifier les Mythes", tasks: ["Publier Reel Viral (Shadowban)", "Publier Reel Autorité (Vue->Client)", "Répondre à tous les DMs", "1 Commentaire Stratégique"] },
+            { id: 3, title: "Qualité vs Quantité", tasks: ["Publier Reel Viral (Poster inutile)", "Publier Audit Café", "Routine Prospection DM", "1 Commentaire Stratégique"] },
+            { id: 4, title: "Cibler la Douleur", tasks: ["Publier Reel Viral (200 vues)", "Publier Audit Salon Coiffure", "Boost Ads 80 DH", "1 Commentaire Stratégique"] },
+            { id: 5, title: "Branding vs Vente", tasks: ["Publier Reel Viral (Logo)", "Publier Reel Autorité (Vendre)", "Update Bio Instagram", "1 Commentaire Stratégique"] },
+            { id: 6, title: "Positionnement Expert", tasks: ["Publier Reel Viral (Agences mentent)", "Publier Audit Gym", "Nettoyage abonnés inactifs", "1 Commentaire Stratégique"] },
+            { id: 7, title: "Push Commercial", tasks: ["Publier Reel Viral (Clients perdus)", "Publier OFFRE START PRO", "Boost Ads 80 DH", "Closing 1er client potentiel"] },
+            { id: 8, title: "Secret Algo", tasks: ["Publier Reel Viral (Algo)", "Publier Audit Boutique", "Relance DM J-1", "1 Commentaire Stratégique"] },
+            { id: 9, title: "Friction d'Achat", tasks: ["Publier Reel Viral (Pas d'achat)", "Publier Reel Script DM", "Analyse stats semaine 1", "1 Commentaire Stratégique"] },
+            { id: 10, title: "Preuve Sociale", tasks: ["Publier Reel Viral (Doubler ventes)", "Publier Cas Étude", "Capture témoignage", "1 Commentaire Stratégique"] },
+            { id: 11, title: "Échelle de Valeur", tasks: ["Publier Reel Viral (Échec agences)", "Publier Pack Growth Pro", "Appel de vente", "1 Commentaire Stratégique"] },
+            { id: 12, title: "Vrai Métrique", tasks: ["Publier Reel Viral (Followers)", "Publier Audit Tranchant", "Prospection LinkedIn local", "1 Commentaire Stratégique"] },
+            { id: 13, title: "Démystifier Ads", tasks: ["Publier Reel Viral (Pareto)", "Publier Reel Stratégie Ads", "Setup Retargeting", "1 Commentaire Stratégique"] },
+            { id: 14, title: "Vision 360", tasks: ["Publier Reel Viral (Si je gérais)", "Publier Pack Domination", "Préparation Closing Day", "1 Commentaire Stratégique"] },
+            { id: 15, title: "CLOSING DAY 💰", tasks: ["Publier Reel Viral (Ignore ça)", "Publier OFFRE FINALE", "Boost Ads 80 DH", "Relance TOUS les DMs"] }
+        ];
+
+        let userProgress = JSON.parse(localStorage.getItem('agadir_growth_progress')) || {};
+        let currentDay = 1;
+        let chart;
+
+        function init() {
+            renderDaySelector();
+            showDay(currentDay);
+            updateGlobalStats();
+            initChart();
+        }
+
+        function renderDaySelector() {
+            const container = document.getElementById('day-selector');
+            container.innerHTML = '';
+            days.forEach(day => {
+                const isCompleted = isDayDone(day.id);
+                const div = document.createElement('div');
+                div.className = `day-card p-4 rounded-2xl border-2 cursor-pointer transition-all ${isCompleted ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'} ${currentDay === day.id ? 'ring-2 ring-orange-500' : ''}`;
+                div.onclick = () => { currentDay = day.id; init(); };
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold ${isCompleted ? 'text-emerald-600' : 'text-slate-400'} uppercase">Jour ${day.id}</span>
+                        ${isCompleted ? '✅' : ''}
+                    </div>
+                    <h4 class="font-bold text-slate-800 truncate">${day.title}</h4>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function isDayDone(dayId) {
+            const dayTasks = days.find(d => d.id === dayId).tasks;
+            return dayTasks.every(t => userProgress[`${dayId}-${t}`]);
+        }
+
+        function showDay(id) {
+            const day = days.find(d => d.id === id);
+            const container = document.getElementById('active-day-content');
+            
+            let tasksHtml = day.tasks.map(task => {
+                const checked = userProgress[`${id}-${task}`] ? 'checked' : '';
+                return `
+                    <label class="flex items-center gap-4 p-4 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors border border-transparent hover:border-slate-200">
+                        <input type="checkbox" ${checked} onchange="toggleTask(${id}, '${task}')" class="w-6 h-6 rounded-full border-slate-300 text-orange-600 focus:ring-orange-500">
+                        <span class="text-slate-700 font-medium ${checked ? 'line-through opacity-50' : ''}">${task}</span>
+                    </label>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="mb-6">
+                    <h2 class="text-3xl font-black text-slate-900">JOUR ${day.id}</h2>
+                    <p class="text-orange-600 font-bold uppercase tracking-widest text-sm">${day.title}</p>
+                </div>
+                <div class="space-y-2">
+                    ${tasksHtml}
+                </div>
+            `;
+        }
+
+        function toggleTask(dayId, taskName) {
+            const key = `${dayId}-${taskName}`;
+            userProgress[key] = !userProgress[key];
+            localStorage.setItem('agadir_growth_progress', JSON.stringify(userProgress));
+            updateGlobalStats();
+            renderDaySelector();
+            showDay(dayId);
+            updateChart();
+        }
+
+        function updateGlobalStats() {
+            const totalTasks = days.reduce((acc, day) => acc + day.tasks.length, 0);
+            const completedTasks = Object.values(userProgress).filter(v => v).length;
+            const percentage = Math.round((completedTasks / totalTasks) * 100);
+            
+            document.getElementById('overall-progress').innerText = `${percentage}%`;
+            
+            const doneDays = days.filter(d => isDayDone(d.id)).length;
+            document.getElementById('days-count').innerText = `${doneDays} / 15`;
+
+            const status = document.getElementById('status-text');
+            if(percentage === 0) status.innerText = "Prêt à dominer ?";
+            else if(percentage < 30) status.innerText = "Échauffement local...";
+            else if(percentage < 70) status.innerText = "Expertise reconnue 🔥";
+            else if(percentage < 100) status.innerText = "Domination Agadir imminente !";
+            else status.innerText = "KING OF THE CITY 👑";
+        }
+
+        function resetProgress() {
+            if(confirm("Effacer toute ta progression ?")) {
+                userProgress = {};
+                localStorage.removeItem('agadir_growth_progress');
+                init();
+            }
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: days.map(d => `J${d.id}`),
+                    datasets: [{
+                        label: 'Croissance Théorique (%)',
+                        data: days.map(d => {
+                            const completedInDay = d.tasks.filter(t => userProgress[`${d.id}-${t}`]).length;
+                            return (completedInDay / d.tasks.length) * 100;
+                        }),
+                        borderColor: '#ea580c',
+                        backgroundColor: 'rgba(234, 88, 12, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, max: 100 } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateChart() {
+            chart.data.datasets[0].data = days.map(d => {
+                const completedInDay = d.tasks.filter(t => userProgress[`${d.id}-${t}`]).length;
+                return (completedInDay / d.tasks.length) * 100;
+            });
+            chart.update();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
